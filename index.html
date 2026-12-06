@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HWDS — ICASSP 2027 paper #7473: revised paper, response and results</title>
+<style>
+  :root { --fg:#1d2330; --muted:#5b6474; --line:#d9dde4; --bg:#ffffff; --soft:#f5f7fa; --accent:#1f5fa8; --good:#1b7a43; --warn:#9a5b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.6 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width:980px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:1.7rem; line-height:1.3; margin:0 0 8px; }
+  h2 { font-size:1.3rem; margin:44px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:1.05rem; margin:24px 0 8px; }
+  p, li { max-width:78ch; }
+  .meta { color:var(--muted); margin:0 0 20px; }
+  .buttons { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 8px; }
+  .buttons a { display:inline-block; padding:9px 16px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); text-decoration:none; font-weight:600; }
+  .buttons a.primary { background:var(--accent); color:#fff; }
+  nav.toc { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:12px 18px; margin:20px 0; }
+  nav.toc ol { margin:4px 0; padding-left:20px; columns:2; }
+  .callout { border-left:4px solid var(--warn); background:#fff8ec; padding:10px 16px; margin:16px 0; }
+  .callout.good { border-color:var(--good); background:#eef8f1; }
+  .tablewrap { overflow-x:auto; margin:12px 0; }
+  table { border-collapse:collapse; font-size:0.9rem; font-variant-numeric:tabular-nums; min-width:100%; }
+  th, td { padding:5px 9px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  thead th { border-bottom:2px solid var(--fg); }
+  tr.hl td { background:#eaf1fb; font-weight:600; }
+  tr.sub td { color:var(--muted); }
+  caption { caption-side:top; text-align:left; color:var(--muted); font-size:0.88rem; padding-bottom:6px; }
+  figure { margin:18px 0; }
+  figure img { max-width:100%; border:1px solid var(--line); border-radius:4px; }
+  figcaption { color:var(--muted); font-size:0.9rem; }
+  code { background:var(--soft); padding:1px 4px; border-radius:3px; font-size:0.9em; }
+  footer { margin-top:48px; color:var(--muted); font-size:0.88rem; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Homomorphic Wavelet-Diffusion Synthesis for High-Fidelity Recovery of Faint Gamma-Ray Signatures in Nuclear Forensics</h1>
+<p class="meta">Imtiaz Ahmed (Howard University) and Ai Kagawa (Brookhaven National Laboratory). ICASSP 2027 submission #7473. Material for the author-response period, December 2026.</p>
+
+<div class="buttons">
+  <a class="primary" href="paper/HWDS_ICASSP2027_7473_revised.pdf">Revised paper (PDF)</a>
+  <a class="primary" href="response/HWDS_ICASSP2027_7473_response_to_reviewers.pdf">Point-by-point response (PDF)</a>
+  <a href="#data">Data, splits and raw results</a>
+</div>
+
+<nav class="toc">
+<strong>Contents</strong>
+<ol>
+  <li><a href="#summary">Summary of the revision</a></li>
+  <li><a href="#map">Where each comment is answered</a></li>
+  <li><a href="#norm">Test-time normalization</a></li>
+  <li><a href="#method">Revised Stage 2 (HWDS-2)</a></li>
+  <li><a href="#main">Main comparison</a></li>
+  <li><a href="#ablation">One-pass ablation</a></li>
+  <li><a href="#disjoint">Fingerprint-disjoint sets</a></li>
+  <li><a href="#thin">Stage-1-free evaluation</a></li>
+  <li><a href="#robust">Uncertainty, robustness and cost</a></li>
+  <li><a href="#data">Data, splits and raw results</a></li>
+</ol>
+</nav>
+
+<h2 id="summary">1. Summary of the revision</h2>
+<ul>
+  <li><b>The normalization issue is confirmed and fixed (4C48-2).</b> The submitted evaluation divided by the clean target's peak at test time. With a scale computed from the measurement alone, the published model drops from 10.18 dB to 6.42 dB. Every learned model was retrained with the measurement-only scale.</li>
+  <li><b>New baselines (4C48-3/4, 1322, 0C97-3/4)</b> showed that the submitted Stage 2 was not competitive. A same-capacity U-Net reached 13.52 dB and raw-conditioned diffusion 12.84 dB, against 11.96 dB for the submitted Stage 2 (HWDS v1).</li>
+  <li><b>Stage 2 was revised (HWDS-2).</b> It is a one-pass posterior-mean network <i>R</i>, conditioned on both the raw measurement and the Stage-1 output, plus a diffusion model of the residual that supplies an uncertainty band.
+    <ul>
+      <li>HWDS-2 was designed <i>after</i> the first round of comparisons.</li>
+      <li>Its structure (one of two candidates fixed in advance), sampler and training budget were then fixed on validation sources, before any HWDS-2 test run.</li>
+    </ul>
+  </li>
+  <li><b>Results.</b> On the main test set HWDS-2 reaches 14.41 dB with the fewest false peaks (0.50 per spectrum). It is best on each of three training seeds, and it also leads on a Stage-1-free test built by thinning real spectra.</li>
+  <li><b>Limits.</b> On fingerprint-disjoint material the SNR advantage disappears. On MOX measured with other detector types, a classical denoiser (GAT + 1-D BM3D) is best.</li>
+</ul>
+<div class="callout">These limits are stated in the abstract, in Section 4.3 and in the conclusions of the revised paper. The ±2σ band is under-dispersed (73.9% coverage), and we present it only as a qualitative indicator.</div>
+
+<h2 id="map">2. Where each comment is answered</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Comment</th><th style="text-align:left">Topic</th><th style="text-align:left">On this page</th><th style="text-align:left">In the revised paper</th></tr></thead>
+<tbody>
+<tr><td>4C48-1, 1322-4</td><td style="text-align:left">Data access, count filter, splits, synthetic vs. acquired</td><td style="text-align:left"><a href="#data">§10</a>, <a href="#thin">§8</a></td><td style="text-align:left">Sec. 4.1, 4.4</td></tr>
+<tr><td>4C48-2</td><td style="text-align:left">Oracle normalization</td><td style="text-align:left"><a href="#norm">§3</a></td><td style="text-align:left">Sec. 3.2, 4.3</td></tr>
+<tr><td>4C48-3, 0C97-3, 1322-4</td><td style="text-align:left">Classical and learned baselines (GAT+BM1D+EUI, U-Nets)</td><td style="text-align:left"><a href="#main">§5</a></td><td style="text-align:left">Sec. 4.2, Table 2</td></tr>
+<tr><td>4C48-4, 0C97-4, 1322-1</td><td style="text-align:left">Need for wavelet stage / need for diffusion; timing</td><td style="text-align:left"><a href="#ablation">§6</a>, <a href="#robust">§9</a></td><td style="text-align:left">Sec. 4.3, 4.5, Table 2</td></tr>
+<tr><td>4C48-5, 0C97-5</td><td style="text-align:left">Peak metrics for every method</td><td style="text-align:left"><a href="#main">§5</a></td><td style="text-align:left">Table 2</td></tr>
+<tr><td>0C97-1, 0C97-2, 1322-2</td><td style="text-align:left">Stage-1 reference circularity; synthetic test data</td><td style="text-align:left"><a href="#thin">§8</a></td><td style="text-align:left">Abstract, Sec. 4.1, 4.4</td></tr>
+<tr><td>1322-3</td><td style="text-align:left">Conditioning strength, false peaks, uncertainty band</td><td style="text-align:left"><a href="#ablation">§6</a>, <a href="#robust">§9</a></td><td style="text-align:left">Sec. 4.3, 4.5</td></tr>
+<tr><td>4C48-6, 0C97-6</td><td style="text-align:left">Section structure, Fig. 1 label, “more than doubles”</td><td style="text-align:left"><a href="#method">§4</a></td><td style="text-align:left">Sec. 4, Fig. 1, Sec. 4.3</td></tr>
+</tbody></table></div>
+
+<h2 id="norm">3. Test-time normalization (4C48-2)</h2>
+<p>The reviewer is correct. The submitted evaluation divided the conditioning by the peak of the clean target, which is not available at inference. The table below shows the published model on the same 200 spectra and noise realizations, under each scale.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Published model</th><th>SNR (dB)</th><th>95% CI</th><th>Recall %</th><th>Prec. %</th><th>False peaks</th></tr></thead>
+<tbody>
+<tr><td>Oracle scale max(x<sub>0</sub>) (as submitted)</td><td>10.18</td><td>9.83–10.51</td><td>78.9</td><td>89.9</td><td>2.16</td></tr>
+<tr><td>Measurement-only scale s(z)</td><td>6.42</td><td>6.14–6.70</td><td>84.9</td><td>69.6</td><td>5.33</td></tr>
+</tbody></table></div>
+<p>The loss is 3.75 dB (95% CI 3.49–4.01). Training and inference now use <i>s(z)</i> = max<sub>i</sub>(g<sub>2</sub> * z)<sub>i</sub>, the peak of a two-channel Gaussian smoothing of the measurement. Every learned model was retrained this way, and all numbers below use this corrected pipeline.</p>
+
+<h2 id="method">4. Revised Stage 2 (HWDS-2)</h2>
+<figure><img src="figures/fig1_pipeline_revised.png" alt="HWDS-2 block diagram">
+<figcaption>Fig. 1 of the revised paper. Stage 1 (generalized Anscombe transform and adaptive wavelet shrinkage) is unchanged. Stage 2 has two parts, both conditioned on the raw measurement and the Stage-1 output: a posterior-mean U-Net <i>R</i>, and a diffusion model of the residual <i>x − R</i>. The forward VP-SDE is used only to train the residual model; it is not the measurement model (4C48-6).</figcaption></figure>
+<ul>
+  <li><b>Parameters.</b> HWDS-2 has 776,314 in total, 5.6% more than the 735,297 of each same-size baseline. The larger U-Net baseline has 908,329.</li>
+  <li><b>Sampler.</b> Probability-flow ODE with 25 steps and M = 8 draws, which is 201 network evaluations.</li>
+  <li><b>Design selection (validation sources only, pooled SNR).</b>
+    <ul>
+      <li>Raw + Stage-1 conditioned diffusion of the v1 form: 17.58 dB.</li>
+      <li><i>R</i> alone: 20.02 dB.</li>
+      <li><i>R</i> + residual diffusion: 20.44 dB.</li>
+    </ul>
+    The design was frozen before any test set was evaluated with HWDS-2.</li>
+</ul>
+
+<h2 id="main">5. Main comparison (4C48-3, 4C48-5, 0C97-3, 0C97-5)</h2>
+<p><b>Main test set.</b> IDB files 201–400: 200 uranium spectra, HPGe, faint regime (about 38–55 counts in the strongest channel), with σ = 3 electronic noise. The learned models are from training seed 0.</p>
+<p><b>Peak metrics.</b> One peak detector is applied to every output and to the reference: local maxima above 15% of the maximum, at least five channels apart. Peaks are matched one-to-one within ±6 channels.</p>
+<div class="tablewrap"><table>
+<caption>Table 2 of the revised paper. Timing is batch-1 per spectrum: learned methods on an RTX 5060 Ti GPU, classical methods on a Ryzen 7 7700X CPU. Amp. is the mean signed amplitude error at matched peaks.</caption>
+<thead><tr><th>Method</th><th>SNR (dB)</th><th>Recall %</th><th>Prec. %</th><th>FP/spec.</th><th>Loc. (keV)</th><th>Amp. %</th><th>ms</th></tr></thead>
+<tbody>
+<tr><td>Raw measurement</td><td>0.60</td><td>98.0</td><td>21.7</td><td>25.29</td><td>0.38</td><td>+10.2</td><td>–</td></tr>
+<tr><td>Gaussian, σ = 2</td><td>2.31</td><td>97.0</td><td>19.8</td><td>26.54</td><td>0.39</td><td>−52.6</td><td>0.016</td></tr>
+<tr><td>Gaussian, tuned</td><td>3.10</td><td>96.9</td><td>28.5</td><td>18.79</td><td>0.33</td><td>−31.2</td><td>0.012</td></tr>
+<tr><td>Stage 1</td><td>3.88</td><td>80.5</td><td>59.5</td><td>3.19</td><td>0.46</td><td>−50.0</td><td>0.15</td></tr>
+<tr><td>Stage 1 + EUI</td><td>5.76</td><td>79.5</td><td>63.0</td><td>2.64</td><td>0.46</td><td>−49.0</td><td>0.18</td></tr>
+<tr><td>GAT + TI-wavelet + EUI</td><td>2.51</td><td>87.8</td><td>23.0</td><td>16.64</td><td>0.71</td><td>−64.3</td><td>2.1</td></tr>
+<tr><td>GAT + BM1D + EUI</td><td>8.31</td><td>77.1</td><td>90.0</td><td>3.00</td><td>0.29</td><td>−18.3</td><td>77</td></tr>
+<tr><td>U-Net (raw)</td><td>13.52</td><td>87.5</td><td>91.2</td><td>1.05</td><td>0.13</td><td>−0.8</td><td>2.9</td></tr>
+<tr><td>U-Net (raw, large)</td><td>13.56</td><td>86.3</td><td>91.6</td><td>0.92</td><td>0.13</td><td>−1.0</td><td>2.8</td></tr>
+<tr><td>U-Net (Stage 1)</td><td>13.30</td><td>86.5</td><td>90.8</td><td>0.91</td><td>0.16</td><td>−0.1</td><td>3.1</td></tr>
+<tr><td>Diffusion (raw cond.)</td><td>12.84</td><td>83.5</td><td>94.1</td><td>0.79</td><td>0.12</td><td>−2.3</td><td>666</td></tr>
+<tr><td>HWDS v1 (submitted Stage 2, retrained)</td><td>11.96</td><td>80.0</td><td>93.4</td><td>1.25</td><td>0.21</td><td>−6.7</td><td>267</td></tr>
+<tr><td>HWDS-2, <i>R</i> only (ablation)</td><td>13.90</td><td>87.3</td><td>92.8</td><td>0.85</td><td>0.13</td><td>−0.9</td><td>2.9</td></tr>
+<tr class="hl"><td>HWDS-2 (proposed)</td><td>14.41</td><td>86.9</td><td>94.5</td><td>0.50</td><td>0.15</td><td>−1.4</td><td>67</td></tr>
+</tbody></table></div>
+<h3>Paired over the 200 spectra (HWDS-2 minus baseline)</h3>
+<ul>
+  <li><b>SNR.</b> HWDS-2 is ahead of every baseline:
+    <ul>
+      <li>GAT+BM1D: +6.10 dB (CI 5.56–6.63).</li>
+      <li>Larger U-Net: +0.85 dB (CI 0.65–1.05, p = 2.1e-14).</li>
+      <li>Raw U-Net: +0.89 dB.</li>
+      <li>Raw-conditioned diffusion: +1.57 dB.</li>
+      <li>HWDS v1: +2.45 dB.</li>
+    </ul>
+  </li>
+  <li><b>Recall.</b> It is above Stage 1 by 6.3 points (p = 9.6e-6). It is not above the U-Nets (p = 0.54).</li>
+  <li><b>Raw and smoothed traces.</b> Their high nominal recall comes with about 25 false peaks per spectrum.</li>
+  <li><b>Three training seeds.</b>
+    <ul>
+      <li>HWDS-2: 14.42 ± 0.12 dB.</li>
+      <li><i>R</i> alone: 13.93 ± 0.11 dB.</li>
+      <li>Larger U-Net: 13.49 ± 0.19 dB.</li>
+      <li>Raw U-Net: 13.36 ± 0.14 dB.</li>
+      <li>Raw-conditioned diffusion: 12.89 ± 0.07 dB.</li>
+      <li>HWDS v1: 11.73 ± 0.20 dB.</li>
+    </ul>
+  </li>
+  <li><b>Increments.</b> Stage 1 adds 3.29 dB over the raw SNR, and Stage 2 adds a further 10.53 dB. The claim “more than doubles” has been removed (0C97-6).</li>
+</ul>
+<figure><img src="figures/fig3_recovery_chain.png" alt="Example reconstructions">
+<figcaption>Fig. 2 of the revised paper. Main-set spectra at the 25th, 50th and 75th percentile of Stage-1 SNR, showing GAT+BM1D, the raw-input U-Net and HWDS-2 with its ±2σ band.</figcaption></figure>
+<figure><img src="figures/fig4_sweep.png" alt="Exposure sweep">
+<figcaption>Fig. 3 of the revised paper. Exposure sweep, 40 spectra per point. Across exposures HWDS-2 is best at only 1 of 5 levels and slightly below the U-Nets at the others.</figcaption></figure>
+
+<h2 id="ablation">6. One-pass ablation: what each part contributes (4C48-4, 0C97-4, 1322-1, 1322-3)</h2>
+<p>The trained HWDS-2 networks were run with <i>R</i> alone (one forward pass) and in full, with no retraining.</p>
+<ul>
+  <li><b><i>R</i> vs. the U-Nets.</b> <i>R</i> differs from the raw-input U-Net only by its extra Stage-1 input channel, and it is smaller (446,209 parameters).</li>
+  <li><b>Full vs. <i>R</i>.</b> The residual diffusion adds SNR, removes false peaks and provides the band, at about 22 times the run time of the single pass.</li>
+</ul>
+<div class="tablewrap"><table>
+<caption>Main set. Full HWDS-2 minus <i>R</i> is paired over spectra (bootstrap 95% CI, Wilcoxon p). <i>R</i> minus best baseline is computed on each set separately.</caption>
+<thead><tr><th>Set</th><th><i>R</i> − best baseline (dB)</th><th>Full − <i>R</i> (dB)</th><th>95% CI</th><th>p</th><th>ΔFP/spec.</th><th>Full better on</th></tr></thead>
+<tbody>
+<tr><td>Seed 0</td><td>+0.34 (vs. large U-Net)</td><td>+0.51</td><td>0.42–0.59</td><td>9.2e-23</td><td>−0.35</td><td>158/200</td></tr>
+<tr><td>Seed 1</td><td>+0.53 (vs. raw U-Net)</td><td>+0.47</td><td>0.39–0.56</td><td>1.2e-23</td><td>−0.41</td><td>167/200</td></tr>
+<tr><td>Seed 2</td><td>+0.41 (vs. large U-Net)</td><td>+0.49</td><td>0.41–0.57</td><td>1.2e-23</td><td>−0.20</td><td>162/200</td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>Conclusion.</b> Dual conditioning and residual diffusion contribute comparably on the main set. The diffusion machinery is not needed to beat the baselines, but it is what removes the false peaks (0.85 → 0.50 per spectrum, p = 4.7e-5), and it is the only source of the uncertainty band.</li>
+  <li><b>Recall.</b> Unchanged between <i>R</i> and the full model (87.3 vs. 86.9%, p = 0.41).</li>
+</ul>
+
+<h2 id="disjoint">7. Strictly fingerprint-disjoint sets: the SNR advantage disappears</h2>
+<p>There are three sets of 40 spectra, and none shares a material fingerprint with IDB files 1–200:</p>
+<ul>
+  <li>uranium (HPGe);</li>
+  <li>plutonium (HPGe), a class absent from training;</li>
+  <li>MOX measured with CZT and LaBr<sub>3</sub> detectors.</li>
+</ul>
+<div class="tablewrap"><table>
+<caption>SNR in dB, seed 0. False peaks per spectrum are in parentheses.</caption>
+<thead><tr><th>Method</th><th>Uranium</th><th>Plutonium</th><th>MOX (CZT/LaBr<sub>3</sub>)</th></tr></thead>
+<tbody>
+<tr><td>Stage 1</td><td>3.49 (2.23)</td><td>5.02 (4.22)</td><td>6.99 (1.98)</td></tr>
+<tr><td>GAT + BM1D + EUI</td><td>8.27 (0.85)</td><td>8.94 (2.75)</td><td><b>12.65</b> (0.65)</td></tr>
+<tr><td>U-Net (raw)</td><td>9.11 (0.78)</td><td>9.67 (1.88)</td><td>9.19 (2.95)</td></tr>
+<tr><td>U-Net (raw, large)</td><td>9.20 (0.75)</td><td>9.48 (2.08)</td><td>10.16 (2.80)</td></tr>
+<tr><td>U-Net (Stage 1)</td><td>8.43 (0.72)</td><td>8.09 (2.70)</td><td>8.54 (2.98)</td></tr>
+<tr><td>Diffusion (raw cond.)</td><td><b>9.52</b> (0.70)</td><td><b>9.68</b> (1.68)</td><td>11.17 (0.95)</td></tr>
+<tr><td>HWDS v1</td><td>8.61 (0.55)</td><td>8.38 (2.30)</td><td>10.10 (1.18)</td></tr>
+<tr><td>HWDS-2, <i>R</i> only</td><td>9.14 (0.65)</td><td>9.39 (2.12)</td><td>8.71 (3.80)</td></tr>
+<tr class="hl"><td>HWDS-2</td><td>9.17 (0.38)</td><td>9.38 (1.15)</td><td>8.32 (1.73)</td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>Uranium and plutonium.</b> Raw-conditioned diffusion is ahead of HWDS-2 by 0.35 and 0.31 dB, and it is also ahead on the mean of the three seeds.</li>
+  <li><b>MOX.</b> GAT+BM1D is best overall. Priors learned mainly on HPGe uranium (149 of the 177 training files are HPGe and 155 are uranium) do not transfer to other detectors without retraining.</li>
+  <li><b>Residual diffusion on these sets.</b> It adds no SNR on uranium and plutonium, and it lowers SNR by 0.38 dB on MOX. It still removes false peaks on all three sets.</li>
+  <li><b>Overall count.</b> Over all test sets and seeds, HWDS-2 has the best SNR in 5 of 14 cases.</li>
+</ul>
+
+<h2 id="thin">8. Stage-1-free evaluation on thinned real spectra (0C97-1, 0C97-2, 1322-2, 4C48-1)</h2>
+<p>Each high-count measurement <i>n</i> is split by binomial thinning, <i>a</i> ~ Binomial(<i>n</i>, <i>p</i>).</p>
+<ul>
+  <li><b>Input.</b> <i>a</i> is an exact Poisson low-count sample, with the real background and detector response. Electronic noise is added to it.</li>
+  <li><b>Reference.</b> The independent remainder, (<i>n</i> − <i>a</i>)·<i>p</i>/(1 − <i>p</i>). Its own noise floor is 55.47 dB.</li>
+</ul>
+<p>Neither the input nor the reference passes through Stage 1.</p>
+<div class="tablewrap"><table>
+<caption>Main-set files, seed 0. SNR in dB; recall in %; false peaks per spectrum.</caption>
+<thead><tr><th>Method</th><th>SNR, σ = 3</th><th>Recall</th><th>FP</th><th>SNR, σ = 0</th><th>Recall</th><th>FP</th></tr></thead>
+<tbody>
+<tr><td>Stage 1</td><td>4.04</td><td>76.1</td><td>2.85</td><td>8.62</td><td>81.4</td><td>1.32</td></tr>
+<tr><td>GAT + BM1D + EUI</td><td>8.63</td><td>71.8</td><td>2.48</td><td>12.86</td><td>79.2</td><td>0.76</td></tr>
+<tr><td>U-Net (raw)</td><td>13.51</td><td>83.6</td><td>0.64</td><td>16.70</td><td>89.2</td><td>0.35</td></tr>
+<tr><td>U-Net (raw, large)</td><td>13.60</td><td>83.0</td><td>0.49</td><td><b>16.93</b></td><td>87.6</td><td>0.32</td></tr>
+<tr><td>Diffusion (raw cond.)</td><td>13.04</td><td>80.3</td><td>0.47</td><td>16.66</td><td>88.6</td><td>0.51</td></tr>
+<tr><td>HWDS v1</td><td>11.81</td><td>75.3</td><td>0.88</td><td>13.07</td><td>87.4</td><td>2.23</td></tr>
+<tr><td>HWDS-2, <i>R</i> only</td><td>13.89</td><td>83.1</td><td>0.52</td><td>16.12</td><td>87.2</td><td>0.44</td></tr>
+<tr class="hl"><td>HWDS-2</td><td><b>14.23</b></td><td>82.4</td><td>0.34</td><td>16.36</td><td>85.9</td><td>0.25</td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>Reference agreement.</b> The Stage-1 reference of the main study agrees with the independent reference at 21.22 dB on average (median 18.23 dB).</li>
+  <li><b>Protocol shift.</b> No method's SNR moves by more than 0.68 dB between the two protocols: the main result held under the alternative evaluation.</li>
+  <li><b>Without electronic noise (σ = 0).</b> The larger U-Net leads.</li>
+  <li><b>Remaining limit.</b> The IDB has no independently acquired low-count measurements. Its short acquisitions have a median of 63,808 counts in the strongest channel, so validation on acquired low-count data is left to future work.</li>
+</ul>
+
+<h2 id="robust">9. Uncertainty, robustness and cost (1322-3, 0C97-2, 0C97-4)</h2>
+<ul>
+  <li><b>Uncertainty band.</b> The ±2σ band of HWDS-2 covers the reference in 73.9% of channels and 56.1% near photopeaks (HWDS v1: 90.1% and 82.1%), against a nominal 95%. It is under-dispersed and is presented only as a qualitative indicator.</li>
+  <li><b>Noise-model mismatch.</b> The true electronic-noise deviation ranges over 0–10 counts while every method assumes 3. At σ = 10 the SNR losses are:
+    <ul>
+      <li>HWDS-2: 9.96 dB;</li>
+      <li>Stage 1: 7.78 dB;</li>
+      <li>GAT+BM1D: 14.80 dB;</li>
+      <li>U-Net: 10.80 dB;</li>
+      <li>raw-conditioned diffusion: 8.96 dB.</li>
+    </ul>
+  </li>
+  <li><b>Cost, batch-1 per spectrum.</b>
+    <ul>
+      <li>Stage 1: 0.15 ms.</li>
+      <li>U-Net: 2.9 ms.</li>
+      <li><i>R</i> alone: 2.9 ms.</li>
+      <li>HWDS-2: 67 ms (201 network evaluations).</li>
+      <li>GAT+BM1D: 77 ms.</li>
+      <li>HWDS v1: 267 ms at its validation-selected sampler, and 1326 ms at the 4000 evaluations of the submission.</li>
+    </ul>
+  </li>
+</ul>
+<figure><img src="figures/e9_mismatch.png" alt="Noise-model mismatch">
+<figcaption>Noise-model mismatch study: output SNR versus the true electronic-noise deviation, with every method assuming σ = 3.</figcaption></figure>
+
+<h2 id="data">10. Data, splits and raw results (4C48-1, 1322-4)</h2>
+<ul>
+  <li><b>Corpus.</b> The IAEA International Database of reference gamma-ray spectra of various nuclear materials (IDB), at <a href="https://nds.iaea.org/idb">nds.iaea.org/idb</a>.
+    <ul>
+      <li>1591 spectra: 972 uranium, 539 plutonium and 80 MOX.</li>
+      <li>Detectors: HPGe, CZT, CdTe, LaBr<sub>3</sub> and NaI.</li>
+      <li>The submission misnamed it the Illicit Trafficking Database. We do not redistribute the spectra; obtain them from the IAEA.</li>
+    </ul>
+  </li>
+  <li><b>Filter.</b> A file is used only if it has at least 5×10<sup>4</sup> total counts. This removes 0 files.</li>
+  <li><b>Reference count levels.</b> The test references have a median of 1.8×10<sup>6</sup> counts in the strongest channel (minimum 6,607), about 38,000 times the faint operating point.</li>
+  <li><b>Splits are by material fingerprint</b> (material type and declared isotopic vector).
+    <ul>
+      <li>Training: 177 files (30 fingerprints) from IDB files 1–200.</li>
+      <li>Validation: 23 files (3 fingerprints) from the same range. All selection is made on these.</li>
+      <li>Main test: files 201–400. Of these, 170 share a fingerprint with training and 15 with validation.</li>
+      <li>Three strictly disjoint test sets of 40 spectra each.</li>
+    </ul>
+  </li>
+</ul>
+<h3>Downloads</h3>
+<ul>
+  <li><a href="data/splits/split_manifest.csv">split_manifest.csv</a>: every file with its set, material, detector, fingerprint, live time and counts. There is also <a href="data/splits/splits.json">splits.json</a>, <a href="data/splits/split_summary.json">split_summary.json</a> and <a href="data/splits/count_levels.json">count_levels.json</a>.</li>
+  <li><a href="data/RESULTS_SUMMARY.md">RESULTS_SUMMARY.md</a>: all experiments (E0–E13), with every seed and every paired test.</li>
+  <li><a href="data/E14_REPORT.md">E14_REPORT.md</a>: the one-pass ablation on every test set and seed.</li>
+  <li><a href="data/rebuttal_numbers.json">rebuttal_numbers.json</a> and <a href="data/E14_numbers.json">E14_numbers.json</a>: every number quoted in the paper and response.</li>
+  <li><a href="https://github.com/imtiaz123b/hwds-icassp2027/tree/main/data/per_spectrum">per_spectrum/</a>: per-spectrum metrics behind the ablation.</li>
+  <li><a href="data/timing.csv">timing.csv</a>, <a href="data/sweep_summary.json">sweep_summary.json</a> and <a href="data/mismatch.json">mismatch.json</a>.</li>
+</ul>
+
+<footer>
+Last updated 6 December 2026. This page holds the revision prepared during the ICASSP 2027 author-response period. The PDFs above are the revised manuscript and the full point-by-point response to Reviewers 4C48, 1322 and 0C97.
+</footer>
+</main>
+</body>
+</html>
